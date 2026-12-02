@@ -24,6 +24,8 @@ const MediaCarousel = ({item, onMediaLoadFailed}) => {
     const swiperRef = useRef(null);
     const fullScreenRef = useRef(null);
 
+    const handleVideoLoadFailed = () => onMediaLoadFailed?.();
+
     const nextImg = useCallback(() => swiperRef.current?.slideNext(), []);
     const prevImg = useCallback(() => swiperRef.current?.slidePrev(), []);
 
@@ -245,10 +247,10 @@ const MediaCarousel = ({item, onMediaLoadFailed}) => {
                                 controls controlsList="nodownload"
                                 className="modalVideo"
                                 onLoadedMetadata={() => swiperRef.current?.updateAutoHeight()}
-                                onError={() => onMediaLoadFailed?.()}
+                                onError={handleVideoLoadFailed}
                             >
                                 {/* A failed source fires error on <source>, not on <video>. */}
-                                <source src={slide} type="video/mp4" onError={() => onMediaLoadFailed?.()} />
+                                <source src={slide} type="video/mp4" onError={handleVideoLoadFailed} />
                                 Sorry, your browser doesn't support embedded videos.
                             </video>
                         }
