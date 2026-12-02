@@ -73,13 +73,14 @@ const MusicBox = ({trackList, onLoadFailed}) => {
       linkChanged: howl !== selectedMusic,
       playAfterRefresh: playAfterRefreshRef.current,
     });
+    playAfterRefreshRef.current = false;
 
     if (step === "replay") {
-      playAfterRefreshRef.current = false;
       selectTrack(howl, track.title ? track.title : track.filename, track.album, track.artist);
     } else if (step === "select") {
       setSelectedMusic(howl);
     }
+    return step === "retry" ? track.url : null;
   });
 
   useEffect(() => {
@@ -105,22 +106,26 @@ const MusicBox = ({trackList, onLoadFailed}) => {
         onloaderror: async (_id, error) => {
           if (await refreshAfterLoadError(url)) return;
 
-          const attempt = (retriesRef.current[url] || 0) + 1;
-          retriesRef.current[url] = attempt;
-
-          if (attempt <= maxRetries) {
-            console.warn(`Retrying audio load (${attempt}/${maxRetries}) for ${url}:`, error);
-            retryTimeoutsRef.current[url] = setTimeout(() => {
-              howlsRef.current[url] = createHowl(url);
-              setHowls({ ...howlsRef.current });
-            }, 500 * attempt);
-          } else {
-            console.error(`Failed to load audio for ${url} after ${maxRetries} retries:`, error);
-          }
+          retryLoad(url, error);
         },
       });
 
       return howl;
+    };
+
+    const retryLoad = (url, error) => {
+      const attempt = (retriesRef.current[url] || 0) + 1;
+      retriesRef.current[url] = attempt;
+
+      if (attempt <= maxRetries) {
+        console.warn(`Retrying audio load (${attempt}/${maxRetries}) for ${url}:`, error);
+        retryTimeoutsRef.current[url] = setTimeout(() => {
+          howlsRef.current[url] = createHowl(url);
+          setHowls({ ...howlsRef.current });
+        }, 500 * attempt);
+      } else {
+        console.error(`Failed to load audio for ${url} after ${maxRetries} retries:`, error);
+      }
     };
 
     trackList.forEach(({ url }) => {
@@ -137,7 +142,8 @@ const MusicBox = ({trackList, onLoadFailed}) => {
       setTrackAlbum(trackList[0].album);
       setTrackArtist(trackList[0].artist);
     } else if (!isInitialLoad) {
-      reselectAfterNewLinks();
+      const unchangedUrl = reselectAfterNewLinks();
+      if (unchangedUrl) retryLoad(unchangedUrl, "the refresh returned the same link");
     }
   }, [trackList]);
 

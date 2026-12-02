@@ -23,6 +23,7 @@ test("decides what the player does once new links arrive", () => {
     [{ hasTrack: true, linkChanged: true, playAfterRefresh: true }, "replay"],
     [{ hasTrack: true, linkChanged: true, playAfterRefresh: false }, "select"],
     [{ hasTrack: true, linkChanged: false, playAfterRefresh: false }, "none"],
+    [{ hasTrack: true, linkChanged: false, playAfterRefresh: true }, "retry"],
     [{ hasTrack: false, linkChanged: true, playAfterRefresh: true }, "none"],
   ]) assert.equal(stepAfterNewLinks(state), expected, JSON.stringify(state));
 });
