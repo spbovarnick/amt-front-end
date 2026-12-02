@@ -24,6 +24,7 @@ const MusicBox = ({trackList, onLoadFailed}) => {
   const retryTimeoutsRef = useRef({});
   const selectedIndexRef = useRef(0);
   const playAfterRefreshRef = useRef(false);
+  const mountedRef = useRef(false);
 
   const selectTrack = (music, title, album, artist) => {
     if (!music) return;
@@ -114,6 +115,9 @@ const MusicBox = ({trackList, onLoadFailed}) => {
     };
 
     const retryLoad = (url, error) => {
+      // The refresh is awaited, so the visitor may have left the page by now.
+      if (!mountedRef.current) return;
+
       const attempt = (retriesRef.current[url] || 0) + 1;
       retriesRef.current[url] = attempt;
 
@@ -148,7 +152,9 @@ const MusicBox = ({trackList, onLoadFailed}) => {
   }, [trackList]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       Object.values(retryTimeoutsRef.current).forEach(id => {
         clearTimeout(id)
       })
