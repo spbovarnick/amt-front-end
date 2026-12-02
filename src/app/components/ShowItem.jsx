@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import useHeaderHeight from "@/utils/useHeaderHeight"
 import { getItem } from "@/utils/api"
-import { createRefreshGate } from "@/utils/refreshGate"
+import { createRefreshGate } from "@/utils/refreshGate.mjs"
 import InfoBox from "./InfoBox"
 import dynamic from "next/dynamic"
 

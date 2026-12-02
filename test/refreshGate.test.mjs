@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createRefreshGate } from "../src/utils/refreshGate.js";
+import { createRefreshGate } from "../src/utils/refreshGate.mjs";
 
 const clock = (start = 0) => {
   let t = start;
