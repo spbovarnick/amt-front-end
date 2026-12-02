@@ -10,7 +10,7 @@ const formatDuration = (seconds) => {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 };
 
-const MusicBox = ({trackList}) => {
+const MusicBox = ({trackList, onLoadFailed}) => {
   const [howls, setHowls] = useState({});
   const [isPlaying, setIsPlaying] = useState(false);
   const [selectedMusic, setSelectedMusic] = useState();
@@ -21,6 +21,8 @@ const MusicBox = ({trackList}) => {
   const howlsRef = useRef({});
   const retriesRef = useRef({});
   const retryTimeoutsRef = useRef({});
+  const selectedIndexRef = useRef(0);
+  const playAfterRefreshRef = useRef(false);
 
   const selectTrack = (music, title, album, artist) => {
     if (!music) return;
@@ -28,6 +30,7 @@ const MusicBox = ({trackList}) => {
     selectedMusic?.playing() && selectedMusic.pause();
     if (selectedMusic !== music) music.seek(0);
     music.play();
+    selectedIndexRef.current = trackList.findIndex((track) => howlsRef.current[track.url] === music);
     setSelectedMusic(music);
     setIsPlaying(true);
     setTrackTitle(title);
@@ -50,6 +53,31 @@ const MusicBox = ({trackList}) => {
     selectTrack(nextHowl, title, nextTrack.album, nextTrack.artist);
   });
 
+  // The links expire, so a failed load usually means the item needs fresh ones. A new
+  // trackList then arrives and reselectAfterNewLinks plays the same track again.
+  const refreshAfterLoadError = useEffectEvent(async (url) => {
+    const failedIndex = trackList.findIndex((track) => track.url === url);
+    if (!onLoadFailed || failedIndex < 0 || failedIndex !== selectedIndexRef.current) return false;
+
+    playAfterRefreshRef.current = true;
+    const refreshed = await onLoadFailed();
+    if (!refreshed) playAfterRefreshRef.current = false;
+    return refreshed;
+  });
+
+  const reselectAfterNewLinks = useEffectEvent(() => {
+    const track = trackList[selectedIndexRef.current];
+    const howl = track && howlsRef.current[track.url];
+    if (!howl || howl === selectedMusic) return;
+
+    if (playAfterRefreshRef.current) {
+      playAfterRefreshRef.current = false;
+      selectTrack(howl, track.title ? track.title : track.filename, track.album, track.artist);
+    } else {
+      setSelectedMusic(howl);
+    }
+  });
+
   useEffect(() => {
     const isInitialLoad = Object.keys(howlsRef.current).length === 0;
     const currentUrls = new Set(trackList.map((track) => track.url));
@@ -70,7 +98,9 @@ const MusicBox = ({trackList}) => {
         html5: true,
         preload: false,
         onend: () => onTrackEnd(url),
-        onloaderror: (_id, error) => {
+        onloaderror: async (_id, error) => {
+          if (await refreshAfterLoadError(url)) return;
+
           const attempt = (retriesRef.current[url] || 0) + 1;
           retriesRef.current[url] = attempt;
 
@@ -102,6 +132,8 @@ const MusicBox = ({trackList}) => {
       setTrackTitle(trackList[0].title ? trackList[0].title : trackList[0].filename);
       setTrackAlbum(trackList[0].album);
       setTrackArtist(trackList[0].artist);
+    } else if (!isInitialLoad) {
+      reselectAfterNewLinks();
     }
   }, [trackList]);
 
