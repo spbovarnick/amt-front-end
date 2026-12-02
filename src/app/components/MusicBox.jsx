@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Howl, Howler } from "howler";
+import { isSelectedTrack, stepAfterNewLinks } from "@/utils/audioRefresh.mjs";
 import Track from "./Track";
 import Player from "./Player";
 
@@ -10,7 +11,7 @@ const formatDuration = (seconds) => {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 };
 
-const MusicBox = ({trackList}) => {
+const MusicBox = ({trackList, onMediaLoadFailed}) => {
   const [howls, setHowls] = useState({});
   const [isPlaying, setIsPlaying] = useState(false);
   const [selectedMusic, setSelectedMusic] = useState();
@@ -21,6 +22,9 @@ const MusicBox = ({trackList}) => {
   const howlsRef = useRef({});
   const retriesRef = useRef({});
   const retryTimeoutsRef = useRef({});
+  const selectedIndexRef = useRef(0);
+  const playAfterRefreshRef = useRef(false);
+  const mountedRef = useRef(false);
 
   const selectTrack = (music, title, album, artist) => {
     if (!music) return;
@@ -28,6 +32,7 @@ const MusicBox = ({trackList}) => {
     selectedMusic?.playing() && selectedMusic.pause();
     if (selectedMusic !== music) music.seek(0);
     music.play();
+    selectedIndexRef.current = trackList.findIndex((track) => howlsRef.current[track.url] === music);
     setSelectedMusic(music);
     setIsPlaying(true);
     setTrackTitle(title);
@@ -50,6 +55,33 @@ const MusicBox = ({trackList}) => {
     selectTrack(nextHowl, title, nextTrack.album, nextTrack.artist);
   });
 
+  const refreshAfterLoadError = useEffectEvent(async (url) => {
+    if (!onMediaLoadFailed || !isSelectedTrack(trackList, url, selectedIndexRef.current)) return false;
+
+    playAfterRefreshRef.current = true;
+    const refreshed = await onMediaLoadFailed();
+    if (!refreshed) playAfterRefreshRef.current = false;
+    return refreshed;
+  });
+
+  const reselectAfterNewLinks = useEffectEvent(() => {
+    const track = trackList[selectedIndexRef.current];
+    const howl = track && howlsRef.current[track.url];
+    const step = stepAfterNewLinks({
+      hasTrack: Boolean(howl),
+      linkChanged: howl !== selectedMusic,
+      playAfterRefresh: playAfterRefreshRef.current,
+    });
+    playAfterRefreshRef.current = false;
+
+    if (step === "replay") {
+      selectTrack(howl, track.title ? track.title : track.filename, track.album, track.artist);
+    } else if (step === "select") {
+      setSelectedMusic(howl);
+    }
+    return step === "retry" ? track.url : null;
+  });
+
   useEffect(() => {
     const isInitialLoad = Object.keys(howlsRef.current).length === 0;
     const currentUrls = new Set(trackList.map((track) => track.url));
@@ -70,23 +102,32 @@ const MusicBox = ({trackList}) => {
         html5: true,
         preload: false,
         onend: () => onTrackEnd(url),
-        onloaderror: (_id, error) => {
-          const attempt = (retriesRef.current[url] || 0) + 1;
-          retriesRef.current[url] = attempt;
+        onloaderror: async (_id, error) => {
+          if (await refreshAfterLoadError(url)) return;
 
-          if (attempt <= maxRetries) {
-            console.warn(`Retrying audio load (${attempt}/${maxRetries}) for ${url}:`, error);
-            retryTimeoutsRef.current[url] = setTimeout(() => {
-              howlsRef.current[url] = createHowl(url);
-              setHowls({ ...howlsRef.current });
-            }, 500 * attempt);
-          } else {
-            console.error(`Failed to load audio for ${url} after ${maxRetries} retries:`, error);
-          }
+          retryLoad(url, error);
         },
       });
 
       return howl;
+    };
+
+    const retryLoad = (url, error) => {
+      // The refresh is awaited, so the visitor may have left the page by now.
+      if (!mountedRef.current) return;
+
+      const attempt = (retriesRef.current[url] || 0) + 1;
+      retriesRef.current[url] = attempt;
+
+      if (attempt <= maxRetries) {
+        console.warn(`Retrying audio load (${attempt}/${maxRetries}) for ${url}:`, error);
+        retryTimeoutsRef.current[url] = setTimeout(() => {
+          howlsRef.current[url] = createHowl(url);
+          setHowls({ ...howlsRef.current });
+        }, 500 * attempt);
+      } else {
+        console.error(`Failed to load audio for ${url} after ${maxRetries} retries:`, error);
+      }
     };
 
     trackList.forEach(({ url }) => {
@@ -102,11 +143,16 @@ const MusicBox = ({trackList}) => {
       setTrackTitle(trackList[0].title ? trackList[0].title : trackList[0].filename);
       setTrackAlbum(trackList[0].album);
       setTrackArtist(trackList[0].artist);
+    } else if (!isInitialLoad) {
+      const unchangedUrl = reselectAfterNewLinks();
+      if (unchangedUrl) retryLoad(unchangedUrl, "the refresh returned the same link");
     }
   }, [trackList]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       Object.values(retryTimeoutsRef.current).forEach(id => {
         clearTimeout(id)
       })

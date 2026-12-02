@@ -9,7 +9,7 @@ import MusicBox from './MusicBox'
 const LeafletMap = dynamic(() => import("./LeafletMap"), { ssr: false })
 
 
-export default function InfoBox({ item, allLocs, trackList }){
+export default function InfoBox({ item, allLocs, trackList, onMediaLoadFailed }){
   const cleanNotes = item.content_notes?.body ? sanitizeHtml(item.content_notes.body) : ""
 
   const regexCoord = /^[-+]?([1-8]?\d(\.\d+)?|90(\.0+)?),\s*[-+]?(180(\.0+)?|((1[0-7]\d)|([1-9]?\d))(\.\d+)?)$/;
@@ -27,6 +27,7 @@ export default function InfoBox({ item, allLocs, trackList }){
       {(item.medium === "audio" && trackList.length > 0) &&
         <MusicBox
           trackList={trackList}
+          onMediaLoadFailed={onMediaLoadFailed}
         />
       }
       {item.title &&

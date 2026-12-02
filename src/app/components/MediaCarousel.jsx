@@ -16,13 +16,15 @@ import "swiper/css/pagination";
 const AUDIO_PLACEHOLDER_SLIDE = "audio-placeholder";
 
 
-const MediaCarousel = ({item}) => {
+const MediaCarousel = ({item, onMediaLoadFailed}) => {
     const [carouselWidth, setCarouselWidth] = useState(0);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(0);
     const containerRef = useRef();
     const swiperRef = useRef(null);
     const fullScreenRef = useRef(null);
+
+    const handleVideoLoadFailed = () => onMediaLoadFailed?.();
 
     const nextImg = useCallback(() => swiperRef.current?.slideNext(), []);
     const prevImg = useCallback(() => swiperRef.current?.slidePrev(), []);
@@ -241,11 +243,14 @@ const MediaCarousel = ({item}) => {
                         {/* ------------ VIDEO MEDIUM ------------ */}
                         {type === "video" &&
                             <video
+                                key={slide}
                                 controls controlsList="nodownload"
                                 className="modalVideo"
                                 onLoadedMetadata={() => swiperRef.current?.updateAutoHeight()}
+                                onError={handleVideoLoadFailed}
                             >
-                                <source src={slide} type="video/mp4" />
+                                {/* A failed source fires error on <source>, not on <video>. */}
+                                <source src={slide} type="video/mp4" onError={handleVideoLoadFailed} />
                                 Sorry, your browser doesn't support embedded videos.
                             </video>
                         }
