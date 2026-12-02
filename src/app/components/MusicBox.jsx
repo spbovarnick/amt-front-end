@@ -11,7 +11,7 @@ const formatDuration = (seconds) => {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 };
 
-const MusicBox = ({trackList, onLoadFailed}) => {
+const MusicBox = ({trackList, onMediaLoadFailed}) => {
   const [howls, setHowls] = useState({});
   const [isPlaying, setIsPlaying] = useState(false);
   const [selectedMusic, setSelectedMusic] = useState();
@@ -58,10 +58,10 @@ const MusicBox = ({trackList, onLoadFailed}) => {
   // The links expire, so a failed load usually means the item needs fresh ones. A new
   // trackList then arrives and reselectAfterNewLinks plays the same track again.
   const refreshAfterLoadError = useEffectEvent(async (url) => {
-    if (!onLoadFailed || !isSelectedTrack(trackList, url, selectedIndexRef.current)) return false;
+    if (!onMediaLoadFailed || !isSelectedTrack(trackList, url, selectedIndexRef.current)) return false;
 
     playAfterRefreshRef.current = true;
-    const refreshed = await onLoadFailed();
+    const refreshed = await onMediaLoadFailed();
     if (!refreshed) playAfterRefreshRef.current = false;
     return refreshed;
   });

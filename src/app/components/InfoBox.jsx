@@ -27,7 +27,7 @@ export default function InfoBox({ item, allLocs, trackList, onMediaLoadFailed })
       {(item.medium === "audio" && trackList.length > 0) &&
         <MusicBox
           trackList={trackList}
-          onLoadFailed={onMediaLoadFailed}
+          onMediaLoadFailed={onMediaLoadFailed}
         />
       }
       {item.title &&
