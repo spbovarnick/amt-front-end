@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Howl, Howler } from "howler";
+import { isSelectedTrack, stepAfterNewLinks } from "@/utils/audioRefresh.mjs";
 import Track from "./Track";
 import Player from "./Player";
 
@@ -56,8 +57,7 @@ const MusicBox = ({trackList, onLoadFailed}) => {
   // The links expire, so a failed load usually means the item needs fresh ones. A new
   // trackList then arrives and reselectAfterNewLinks plays the same track again.
   const refreshAfterLoadError = useEffectEvent(async (url) => {
-    const failedIndex = trackList.findIndex((track) => track.url === url);
-    if (!onLoadFailed || failedIndex < 0 || failedIndex !== selectedIndexRef.current) return false;
+    if (!onLoadFailed || !isSelectedTrack(trackList, url, selectedIndexRef.current)) return false;
 
     playAfterRefreshRef.current = true;
     const refreshed = await onLoadFailed();
@@ -68,12 +68,16 @@ const MusicBox = ({trackList, onLoadFailed}) => {
   const reselectAfterNewLinks = useEffectEvent(() => {
     const track = trackList[selectedIndexRef.current];
     const howl = track && howlsRef.current[track.url];
-    if (!howl || howl === selectedMusic) return;
+    const step = stepAfterNewLinks({
+      hasTrack: Boolean(howl),
+      linkChanged: howl !== selectedMusic,
+      playAfterRefresh: playAfterRefreshRef.current,
+    });
 
-    if (playAfterRefreshRef.current) {
+    if (step === "replay") {
       playAfterRefreshRef.current = false;
       selectTrack(howl, track.title ? track.title : track.filename, track.album, track.artist);
-    } else {
+    } else if (step === "select") {
       setSelectedMusic(howl);
     }
   });
