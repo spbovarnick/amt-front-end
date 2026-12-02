@@ -55,8 +55,6 @@ const MusicBox = ({trackList, onMediaLoadFailed}) => {
     selectTrack(nextHowl, title, nextTrack.album, nextTrack.artist);
   });
 
-  // The links expire, so a failed load usually means the item needs fresh ones. A new
-  // trackList then arrives and reselectAfterNewLinks plays the same track again.
   const refreshAfterLoadError = useEffectEvent(async (url) => {
     if (!onMediaLoadFailed || !isSelectedTrack(trackList, url, selectedIndexRef.current)) return false;
 
